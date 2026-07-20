@@ -62,6 +62,8 @@ assert_output_contains "$help_output" "--yes" "--help output"
 assert_output_contains "$help_output" "--uninstall" "--help output"
 assert_output_contains "$help_output" "--include-wsl-skipped" "--help output"
 assert_output_contains "$help_output" "--include-wsl-sandboxed" "--help output"
+assert_output_contains "$help_output" "--skip-bundled-ca" "--help output"
+assert_output_contains "$help_output" "--extra-ca-cert" "--help output"
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --uninstall --only git >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --source apt.ubuntu >/dev/null
@@ -150,21 +152,26 @@ fi
 assert_output_contains "$output" "Non-interactive uninstall requires --only, --category, or --source" "unfiltered uninstall output"
 
 git_install_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --only git)"
+assert_output_contains "$git_install_dry_run" "install trusted CA CatoNetworksRootCA.crt" "--dry-run --only git output"
 assert_output_contains "$git_install_dry_run" "sudo apt update" "--dry-run --only git output"
 assert_output_contains "$git_install_dry_run" "sudo apt upgrade -y" "--dry-run --only git output"
 assert_output_contains "$git_install_dry_run" "Installing Git: git" "--dry-run --only git output"
+git_skip_ca_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --skip-bundled-ca --yes --dry-run --only git)"
+assert_output_not_contains "$git_skip_ca_dry_run" "install trusted CA CatoNetworksRootCA.crt" "--skip-bundled-ca --dry-run --only git output"
+git_extra_ca_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --skip-bundled-ca --extra-ca-cert certificates/CatoNetworksRootCA.crt --yes --dry-run --only git)"
+assert_output_contains "$git_extra_ca_dry_run" "install trusted CA CatoNetworksRootCA.crt from certificates/CatoNetworksRootCA.crt" "--extra-ca-cert --dry-run --only git output"
 git_uninstall_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --uninstall --yes --dry-run --only git)"
 assert_output_contains "$git_uninstall_dry_run" "Uninstalling source group: apt.ubuntu" "--uninstall --only git output"
 assert_output_contains "$git_uninstall_dry_run" "apt remove -y git" "--uninstall --only git output"
 discord_uninstall_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --uninstall --yes --dry-run --only discord)"
 assert_output_contains "$discord_uninstall_dry_run" "Uninstalling source group: deb" "--uninstall --only discord output"
 assert_output_contains "$discord_uninstall_dry_run" "apt remove -y discord" "--uninstall --only discord output"
-proton_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --only proton-mail)"
+proton_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --include-wsl-skipped --yes --dry-run --only proton-mail)"
 assert_output_contains "$proton_dry_run" "resolve latest Stable deb from https://proton.me/download/mail/linux/version.json" "--dry-run --only proton-mail output"
 proton_uninstall_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --uninstall --yes --dry-run --only proton-mail)"
 assert_output_contains "$proton_uninstall_dry_run" "Uninstalling source group: deb" "--uninstall --only proton-mail output"
 assert_output_contains "$proton_uninstall_dry_run" "apt remove -y proton-mail" "--uninstall --only proton-mail output"
-docker_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --only docker)"
+docker_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --include-wsl-skipped --yes --dry-run --only docker)"
 assert_output_contains "$docker_dry_run" "/etc/apt/sources.list.d/docker.sources" "--dry-run --only docker output"
 assert_output_contains "$docker_dry_run" "apt remove -y docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc" "--dry-run --only docker output"
 assert_output_contains "$docker_dry_run" "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin" "--dry-run --only docker output"
@@ -185,6 +192,11 @@ wsl_dropbox_override="$(WSL_DISTRO_NAME=Ubuntu PYTHONDONTWRITEBYTECODE=1 ./ubunt
 assert_output_contains "$wsl_dropbox_override" "apt install -y python3-gpg dropbox" "WSL override --only dropbox output"
 wsl_git_dry_run="$(WSL_DISTRO_NAME=Ubuntu PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --only git)"
 assert_output_contains "$wsl_git_dry_run" "Installing Git: git" "WSL --only git output"
+wsl_edge_dry_run="$(WSL_DISTRO_NAME=Ubuntu PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --only microsoft-edge)"
+assert_output_contains "$wsl_edge_dry_run" "WSL detected; skipping default-unchecked software" "WSL --only microsoft-edge output"
+assert_output_not_contains "$wsl_edge_dry_run" "download https://go.microsoft.com/fwlink?linkid=2149051" "WSL --only microsoft-edge output"
+wsl_edge_override="$(WSL_DISTRO_NAME=Ubuntu PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --include-wsl-skipped --yes --dry-run --only microsoft-edge)"
+assert_output_contains "$wsl_edge_override" "download https://go.microsoft.com/fwlink?linkid=2149051 and install Microsoft Edge" "WSL override --only microsoft-edge output"
 
 PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
 import os
@@ -291,7 +303,7 @@ from runtime.planner import build_uninstall_plan, filter_candidates
 catalog = load_catalog(Path("config/software.yaml"))
 
 assert [item.id for item in filter_candidates(catalog, only=["git"])] == ["git"]
-assert [item.id for item in filter_candidates(catalog, sources=["deb"])] == ["discord", "proton-mail"]
+assert [item.id for item in filter_candidates(catalog, sources=["deb"])] == ["microsoft-edge", "discord", "proton-mail"]
 assert "docker" in [item.id for item in filter_candidates(catalog, categories=["programming"])]
 assert [item.id for item in build_uninstall_plan(catalog, [], only=["git"]).items] == ["git"]
 PY
@@ -364,6 +376,7 @@ from runtime.runner import RuntimeContext
 from system.command import CommandResult
 from system.ubuntu import UbuntuHost
 import system.packages.apt.external as external
+import system.certificates as certificates
 import system.packages.deb as deb
 import system.packages.flatpak as flatpak
 import system.packages.npm as npm
@@ -402,6 +415,12 @@ class FakeCommand:
 
     def install_keyring_from_url(self, url, destination, *, dearmor=True):
         self.keyrings.append((url, Path(destination), dearmor))
+
+    def command_exists(self, executable):
+        return False
+
+    def ensure_sudo(self):
+        self.calls.append((["sudo", "-v"], False))
 
     def info(self, message):
         pass
@@ -537,6 +556,62 @@ rust_item = SoftwareItem(id="rust", title="Rust", source="rustup", data={"packag
 ctx = context()
 rustup.install_items([rust_item], ctx)
 assert "rustup update stable" in ctx.command.scripts[0]
+
+bundled = certificates._certificates_for_context(RuntimeContext(FakeCommand(), host))
+assert bundled
+assert bundled[0].fingerprint == certificates.CATO_ROOT_FINGERPRINT
+
+host_store_pem = certificates.CATO_CERT_PATH.read_text(encoding="utf-8")
+
+class HostCertificateCommand(FakeCommand):
+    def command_exists(self, executable):
+        return executable == "powershell.exe"
+
+    def run(self, args, *, sudo=False, capture=False, check=True, env=None, cwd=None, input_text=None):
+        self.calls.append((list(args), sudo))
+        if args and args[0] == "powershell.exe":
+            return CommandResult(list(args), 0, '{"Pem": ' + repr(host_store_pem).replace("'", '"') + '}', "")
+        return CommandResult(list(args), 0, "", "")
+
+wsl_host = UbuntuHost(
+    os_id="ubuntu",
+    version_id="24.04",
+    codename="noble",
+    arch="amd64",
+    real_user="nabeel",
+    real_home=Path("/home/nabeel"),
+    is_wsl=True,
+    has_systemd=True,
+    )
+host_command = HostCertificateCommand()
+bundled_and_host = certificates._certificates_for_context(RuntimeContext(host_command, wsl_host))
+assert len(bundled_and_host) == 1
+assert any(call[0][0] == "powershell.exe" for call in host_command.calls)
+
+host_command = HostCertificateCommand()
+original_cato_cert_path = certificates.CATO_CERT_PATH
+try:
+    certificates.CATO_CERT_PATH = Path("/missing-cato-root.crt")
+    from_host = certificates._certificates_for_context(RuntimeContext(host_command, wsl_host))
+finally:
+    certificates.CATO_CERT_PATH = original_cato_cert_path
+assert from_host[0].source == "Windows host trust store"
+assert any(call[0][0] == "powershell.exe" for call in host_command.calls)
+
+with tempfile.NamedTemporaryFile("w", encoding="utf-8", suffix=".crt") as bad_cert:
+    bad_cert.write("not a certificate")
+    bad_cert.flush()
+    original_cato_cert_path = certificates.CATO_CERT_PATH
+    try:
+        certificates.CATO_CERT_PATH = Path(bad_cert.name)
+        try:
+            certificates._certificates_for_context(RuntimeContext(FakeCommand(), host))
+        except RuntimeError as exc:
+            assert "Bundled Cato root certificate failed validation" in str(exc)
+        else:
+            raise AssertionError("expected invalid bundled certificate to fail closed")
+    finally:
+        certificates.CATO_CERT_PATH = original_cato_cert_path
 
 deb_item = SoftwareItem(
     id="discord",
@@ -708,13 +783,15 @@ assert_output_not_contains "$programming_output" "Android NDK [android-ndk]" "--
 vendor_output="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --source vendor_download)"
 assert_output_contains "$vendor_output" "OpenAI Codex CLI [codex]" "--source vendor_download output"
 assert_output_not_contains "$vendor_output" "Swiftly [swiftly]" "--source vendor_download output"
-vendor_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --source vendor_download)"
+vendor_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --include-wsl-skipped --yes --dry-run --source vendor_download)"
 assert_output_contains "$vendor_dry_run" "resolve latest Android Studio Linux tarball from https://developer.android.com/studio" "--dry-run --source vendor_download output"
 
 external_output="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --source apt.external)"
 assert_output_contains "$external_output" "Docker Engine [docker]" "--source apt.external output"
+assert_output_not_contains "$external_output" "Microsoft Edge [microsoft-edge]" "--source apt.external output"
 
 deb_output="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --source deb)"
+assert_output_contains "$deb_output" "Microsoft Edge [microsoft-edge]" "--source deb output"
 assert_output_contains "$deb_output" "Discord [discord]" "--source deb output"
 assert_output_contains "$deb_output" "Proton Mail [proton-mail]" "--source deb output"
 

@@ -76,9 +76,10 @@ tests/
 | `ubuntu-setup` | Tiny Bash wrapper that forwards all arguments to `main.py`. |
 | `main.py` | Thin executable entrypoint. |
 | `bootstrap.py` | CLI parsing, YAML bootstrap, config loading, host detection, and handoff. |
+| `certificates/` | Bundled public root CA certificates that can be imported before HTTPS downloads. |
 | `config/` | Declarative source, category, logging, and software data. |
 | `runtime/` | Catalog validation, terminal software selection, category/source filtering, install dependency expansion, and plan execution order. |
-| `system/` | Ubuntu/WSL detection, sudo handling, command execution, profile updates, and package source adapters. |
+| `system/` | Ubuntu/WSL detection, sudo handling, command execution, trusted-certificate import, profile updates, and package source adapters. |
 | `docs/` | Durable project notes. |
 | `tests/` | Smoke and validation checks. |
 | `codex.md` | Work log and agent-facing project notes. |
@@ -131,10 +132,13 @@ selected software may be added to the final install plan. Uninstall does not
 expand dependencies; it removes only selected or filtered software.
 
 Install execution order is: selection or filter resolution, dependency
-expansion, WSL default-skip filtering for non-interactive runs, source
-preconfiguration, base system preparation, then source adapters. Source
-preconfiguration lets adapters such as external apt repair repository files and
-keyrings before apt maintenance.
+expansion, WSL default-skip filtering for non-interactive runs, trusted
+certificate import, source preconfiguration, base system preparation, then source
+adapters. Trusted certificate import installs the bundled Cato root CA and, on
+WSL, also imports a valid Cato root exported from the Windows host trust store
+before HTTPS downloads. Matching certificates are deduplicated. Source
+preconfiguration lets adapters such as external apt repair
+repository files and keyrings before apt maintenance.
 Install runs also perform a repair-only pass for known configured apt sources
 before global apt maintenance, which can disable stale duplicate vendor source
 files that would otherwise make `apt update` fail.

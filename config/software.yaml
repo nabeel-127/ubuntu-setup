@@ -93,22 +93,6 @@ sources:
     external:
       title: External Apt
       software:
-        - id: microsoft-edge
-          title: Microsoft Edge
-          packages: [microsoft-edge-stable]
-          categories: [browsers]
-          architectures: [amd64]
-          default_unchecked_on_wsl: true
-          key:
-            url: https://packages.microsoft.com/keys/microsoft.asc
-            keyring: /usr/share/keyrings/packages.microsoft.gpg
-            dearmor: true
-          source:
-            file: /etc/apt/sources.list.d/microsoft-edge.list
-            content: |
-              deb [arch={arch} signed-by=/usr/share/keyrings/packages.microsoft.gpg] https://packages.microsoft.com/repos/edge stable main
-          provides: [microsoft-edge]
-
         - id: visual-studio-code
           title: Visual Studio Code
           packages: [code]
@@ -300,6 +284,16 @@ sources:
   deb:
     title: Vendor Deb Downloads
     software:
+      - id: microsoft-edge
+        title: Microsoft Edge
+        url: https://go.microsoft.com/fwlink?linkid=2149051
+        package_name: microsoft-edge-stable
+        installed_command: microsoft-edge
+        architectures: [amd64]
+        categories: [browsers]
+        default_unchecked_on_wsl: true
+        provides: [microsoft-edge]
+
       - id: discord
         title: Discord
         url: https://discord.com/api/download?platform=linux&format=deb

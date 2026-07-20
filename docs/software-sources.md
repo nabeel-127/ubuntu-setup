@@ -28,7 +28,6 @@ Ubuntu components or foreign architectures are enabled.
 
 Packages installed with apt after adding an official or vendor apt repository:
 
-- Microsoft Edge
 - Visual Studio Code
 - Dropbox
 - Beekeeper Studio
@@ -126,8 +125,11 @@ Vendor deb downloads are used when the vendor-supported Linux package path is a
 direct `.deb` download instead of an apt repository:
 
 - Discord
+- Microsoft Edge
 - Proton Mail
 
+Microsoft Edge downloads through Microsoft's rolling Linux `.deb` fwlink and the
+adapter validates the downloaded package metadata is `microsoft-edge-stable`.
 Proton Mail resolves the latest Stable Ubuntu/Debian `.deb` from Proton's
 official Linux version feed and verifies the feed-provided SHA512 checksum
 before installation. Vendor deb installs inspect downloaded package metadata and

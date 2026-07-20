@@ -3,10 +3,12 @@ from __future__ import annotations
 import subprocess
 from dataclasses import dataclass
 from importlib import import_module
+from pathlib import Path
 
 from runtime.catalog import SoftwareItem
 from runtime.planner import InstallPlan
 from system.command import CommandRunner
+from system.certificates import configure_trusted_certificates
 from system.ubuntu import UbuntuHost
 
 
@@ -15,6 +17,8 @@ class RuntimeContext:
     command: CommandRunner
     host: UbuntuHost
     catalog_items: tuple[SoftwareItem, ...] = ()
+    extra_ca_certs: tuple[Path, ...] = ()
+    skip_bundled_ca: bool = False
 
 
 @dataclass(frozen=True)
@@ -60,6 +64,7 @@ ITEM_FAILURE_EXCEPTIONS = (subprocess.CalledProcessError, RuntimeError, OSError)
 
 
 def run_plan(plan: InstallPlan, context: RuntimeContext) -> RunSummary:
+    configure_trusted_certificates(context)
     _repair_configured_sources(context)
     _preconfigure_sources(plan, context)
     _prepare_system(context)
@@ -157,9 +162,23 @@ def _error_text(exc: BaseException) -> str:
         command = " ".join(str(arg) for arg in exc.cmd)
         detail = (exc.stderr or exc.output or "").strip()
         if detail:
-            return f"{command}: {detail}"
-        return f"{command} exited with {exc.returncode}"
+            text = f"{command}: {detail}"
+        else:
+            text = f"{command} exited with {exc.returncode}"
+        if _is_curl_certificate_failure(exc, detail):
+            text += (
+                "\nTLS certificate verification failed. If this machine is behind Cato or another company "
+                "TLS-inspection network, the company root CA was not trusted by Ubuntu. Re-run after the "
+                "bundled/host CA import succeeds, or pass --extra-ca-cert /path/to/company-root.crt."
+            )
+        return text
     return str(exc)
+
+
+def _is_curl_certificate_failure(exc: subprocess.CalledProcessError, detail: str) -> bool:
+    if exc.returncode == 60:
+        return True
+    return "curl: (60)" in detail or "SSL certificate problem" in detail
 
 
 def _prepare_system(context: RuntimeContext) -> None:

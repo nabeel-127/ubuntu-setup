@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 from system.command import CommandRunner
 from system.paths import CATEGORIES_CONFIG, LOGGING_CONFIG, SOFTWARE_CONFIG, SOURCES_CONFIG
@@ -130,7 +131,13 @@ def _main(argv: Sequence[str] | None = None) -> int:
         target_user=host.real_user,
         target_home=host.real_home,
     )
-    context = RuntimeContext(command=command, host=host, catalog_items=catalog.items)
+    context = RuntimeContext(
+        command=command,
+        host=host,
+        catalog_items=catalog.items,
+        extra_ca_certs=tuple(Path(path).expanduser() for path in args.extra_ca_cert),
+        skip_bundled_ca=args.skip_bundled_ca,
+    )
     if args.uninstall:
         summary = run_uninstall_plan(plan, context)
     else:
@@ -156,6 +163,8 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--uninstall", action="store_true", help="remove selected software instead of installing it")
     parser.add_argument("--include-wsl-skipped", action="store_true", help="include software that is unchecked/skipped by default on WSL")
     parser.add_argument("--include-wsl-sandboxed", action="store_true", help="attempt Snap and Flatpak installs on WSL instead of skipping them")
+    parser.add_argument("--skip-bundled-ca", action="store_true", help="skip bundled or Windows-host company CA import before HTTPS downloads")
+    parser.add_argument("--extra-ca-cert", action="append", default=[], help="trust an additional PEM or DER CA certificate before HTTPS downloads")
     return parser.parse_args(argv)
 
 

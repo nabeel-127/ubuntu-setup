@@ -1,5 +1,18 @@
 # Codex Work Log
 
+## 2026-07-20
+
+- Removed Windows `Zone.Identifier` sidecar files from the repo and ignored them
+  going forward.
+- Added trusted CA import before HTTPS downloads, including the bundled Cato
+  Networks root CA, WSL Windows-host trust-store import, deduplication, and
+  fail-closed validation for stale bundled Cato certificates.
+- Added `--extra-ca-cert` and `--skip-bundled-ca` for explicit company CA
+  handling.
+- Moved Microsoft Edge to direct vendor deb installs using Microsoft's rolling
+  Linux fwlink, with package metadata validation for `microsoft-edge-stable`.
+- Kept Microsoft Edge and other GUI-heavy software default-unchecked on WSL.
+
 ## 2026-06-20
 
 - Added apt maintenance preflight for install runs: after selection, the app now

@@ -54,6 +54,19 @@ Run without the checklist for automation:
 ./ubuntu-setup --yes
 ```
 
+Install behind a company TLS-inspection network:
+
+```bash
+./ubuntu-setup --yes
+```
+
+Install runs trust the bundled Cato Networks root CA before HTTPS downloads.
+On WSL, the app also inspects the Windows host trust store and imports a valid
+Cato root CA from there. If the host certificate matches the bundled certificate,
+it is deduplicated; if Cato has rotated the host certificate, Ubuntu gets the
+host certificate too. Use `--extra-ca-cert /path/to/company-root.crt` for another
+company CA, or `--skip-bundled-ca` to skip the bundled/host Cato import.
+
 Include WSL default-unchecked software in a non-interactive WSL run:
 
 ```bash
@@ -170,6 +183,8 @@ main.py
 ubuntu-setup
 bootstrap.py
 pyproject.toml
+certificates/
+  CatoNetworksRootCA.crt
 config/
   software.yaml
   categories.yaml
@@ -184,6 +199,7 @@ runtime/
   runner.py
   state.py
 system/
+  certificates.py
   command.py
   ubuntu.py
   privileges.py
@@ -210,7 +226,8 @@ tests/
 The catalog is source-first:
 
 1. Use Ubuntu apt when the package is suitable.
-2. Use official/vendor apt repositories when the vendor provides one.
+2. Use official/vendor apt repositories when the vendor provides one and a direct
+   installer is not preferred.
 3. Use official vendor deb downloads when that is the vendor-supported Linux
    package path.
 4. Use the vendor-recommended installer for toolchains and apps such as Node.js,
@@ -219,7 +236,9 @@ The catalog is source-first:
 
 Vendor downloads are re-resolved from official sources where practical. Android
 Studio uses the official Android Developers Linux tarball and checksum metadata
-instead of the old generic `latest` redirect.
+instead of the old generic `latest` redirect. Microsoft Edge uses Microsoft's
+rolling Linux `.deb` fwlink and validates that the downloaded package metadata is
+`microsoft-edge-stable`.
 
 The Python code does not hardcode categories. Categories are labels in
 `config/categories.yaml` and on each software item in `config/software.yaml`.
