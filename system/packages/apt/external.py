@@ -4,6 +4,7 @@ from pathlib import Path
 
 from runtime.catalog import SoftwareItem
 from runtime.runner import RuntimeContext
+from system.packages.actions import run_post_install_actions, run_pre_install_actions
 
 
 APT_SOURCE_DIRS = (Path("/etc/apt/sources.list.d"),)
@@ -22,6 +23,7 @@ def preconfigure_items(items: list[SoftwareItem], context: RuntimeContext) -> No
     for item in items:
         if not _supports_arch(item, context.host.arch):
             continue
+        run_pre_install_actions(item, context)
         _configure_repository(item, context)
 
 
@@ -32,6 +34,7 @@ def install_items(items: list[SoftwareItem], context: RuntimeContext) -> None:
         if not _supports_arch(item, context.host.arch):
             context.command.warn(f"Skipping {item.title}: unsupported architecture {context.host.arch}")
             continue
+        run_pre_install_actions(item, context)
 
         missing = [package for package in item.packages if not _package_installed(package, context)]
         conflicts = _installed_conflicts(item, context)
@@ -40,6 +43,7 @@ def install_items(items: list[SoftwareItem], context: RuntimeContext) -> None:
             pending.append((item, missing, conflicts, needs_repository_configuration))
         else:
             context.command.info(f"Already installed: {item.title}")
+            run_post_install_actions(item, context)
 
     if not pending:
         return
@@ -58,9 +62,11 @@ def install_items(items: list[SoftwareItem], context: RuntimeContext) -> None:
         packages = item.packages if conflicts or repository_needs_configuration else missing
         if not packages:
             context.command.info(f"Already installed: {item.title}")
+            run_post_install_actions(item, context)
             continue
         context.command.info(f"Installing {item.title}: {', '.join(packages)}")
         context.command.run(["apt", "install", "-y", *packages], sudo=True)
+        run_post_install_actions(item, context)
 
 
 def uninstall_items(items: list[SoftwareItem], context: RuntimeContext) -> None:

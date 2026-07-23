@@ -11,6 +11,7 @@ Packages installed directly from Ubuntu repositories:
 - Python Toolchain
 - OpenSSH Client
 - Build Essential
+- Browser Validation Tools
 - OBS Studio
 - Steam
 - Wine
@@ -24,6 +25,11 @@ adapters execute. Already installed Ubuntu apt packages are left to apt's normal
 upgrade behavior; missing selected packages are installed after any required
 Ubuntu components or foreign architectures are enabled.
 
+Browser Validation Tools is a resolver-backed Ubuntu apt item rather than a
+static package list. It installs the Playwright OS runtime packages for
+Chromium, Firefox, WebKit, common fonts, and `xvfb` on Ubuntu 22.04 and 24.04.
+Projects still own their pinned Playwright package and browser binary install.
+
 ## apt.external
 
 Packages installed with apt after adding an official or vendor apt repository:
@@ -36,7 +42,14 @@ Packages installed with apt after adding an official or vendor apt repository:
 - Docker Engine
 
 Docker Engine uses Docker's official apt repository and installs Docker Compose
-as the `docker-compose-plugin` package.
+as the `docker-compose-plugin` package. On WSL, Docker's allowlisted preflight
+refuses likely Docker Desktop integration before apt mutation. After package
+installation, Docker's post-install action configures native Engine usability:
+it creates or reuses the `docker` group, adds the invoking `SUDO_USER`, starts
+Docker and containerd when systemd is available, validates
+`/var/run/docker.sock`, warns that Docker group membership is root-equivalent,
+and never makes the socket world-writable. On WSL it also warns that shells and
+Codex must be restarted after group changes.
 
 External apt repository files and keyrings are prepared before the global apt
 maintenance step so selected vendor repositories can be repaired before `apt

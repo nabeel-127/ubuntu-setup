@@ -1,5 +1,11 @@
 # Codex Work Log
 
+## 2026-07-23
+
+- Canonical ledger moved to `docs/codex.md` to satisfy the repository
+  documentation layout. Historical entries remain preserved in this legacy
+  top-level work log.
+
 ## 2026-07-20
 
 - Removed Windows `Zone.Identifier` sidecar files from the repo and ignored them

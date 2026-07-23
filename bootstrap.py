@@ -27,6 +27,10 @@ def main(argv: Sequence[str] | None = None) -> int:
 
 def _main(argv: Sequence[str] | None = None) -> int:
     args = _parse_args(argv)
+    if args.doctor:
+        return _run_doctor()
+    if _requires_sudo_launch(args):
+        _validate_sudo_launch()
     if _requires_interactive_selector(args) and (not sys.stdin.isatty() or not sys.stdout.isatty()):
         raise RuntimeError(f"Interactive selector requires a terminal. Re-run interactively or pass --yes to {_action_name(args)} without selection.")
     if args.uninstall and args.yes and not args.list and not _has_filters(args):
@@ -165,11 +169,33 @@ def _parse_args(argv: Sequence[str] | None) -> argparse.Namespace:
     parser.add_argument("--include-wsl-sandboxed", action="store_true", help="attempt Snap and Flatpak installs on WSL instead of skipping them")
     parser.add_argument("--skip-bundled-ca", action="store_true", help="skip bundled or Windows-host company CA import before HTTPS downloads")
     parser.add_argument("--extra-ca-cert", action="append", default=[], help="trust an additional PEM or DER CA certificate before HTTPS downloads")
+    parser.add_argument("--doctor", action="store_true", help="run non-mutating Docker and browser-validation diagnostics")
     return parser.parse_args(argv)
 
 
 def _requires_interactive_selector(args: argparse.Namespace) -> bool:
     return not args.list and not args.yes
+
+
+def _requires_sudo_launch(args: argparse.Namespace) -> bool:
+    return not args.list and not args.dry_run and not args.doctor
+
+
+def _validate_sudo_launch() -> None:
+    if os.geteuid() != 0:
+        raise RuntimeError("Real install/uninstall must be launched with sudo so ubuntu-setup can target the invoking user.")
+    if not os.environ.get("SUDO_USER"):
+        raise RuntimeError("Refusing real install/uninstall as root without SUDO_USER; launch from your normal user with sudo.")
+
+
+def _run_doctor() -> int:
+    from runtime.runner import RuntimeContext
+    from system.doctor import run_doctor
+
+    host = detect_host(require_ubuntu=False)
+    command = CommandRunner(target_user=host.real_user, target_home=host.real_home)
+    context = RuntimeContext(command=command, host=host)
+    return 0 if run_doctor(context) else 1
 
 
 def _has_filters(args: argparse.Namespace) -> bool:
@@ -275,6 +301,8 @@ def _package_text(item) -> str:
         return " or ".join(str(package) for package in item.data["package_candidates"])
     if item.data.get("package"):
         return str(item.data["package"])
+    if item.data.get("resolver"):
+        return str(item.data["resolver"])
     if item.data.get("method"):
         return str(item.data["method"])
     return ""

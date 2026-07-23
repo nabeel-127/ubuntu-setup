@@ -64,6 +64,7 @@ ITEM_FAILURE_EXCEPTIONS = (subprocess.CalledProcessError, RuntimeError, OSError)
 
 
 def run_plan(plan: InstallPlan, context: RuntimeContext) -> RunSummary:
+    _run_pre_install_actions(plan, context)
     configure_trusted_certificates(context)
     _repair_configured_sources(context)
     _preconfigure_sources(plan, context)
@@ -79,6 +80,13 @@ def run_plan(plan: InstallPlan, context: RuntimeContext) -> RunSummary:
         failures.extend(_run_adapter_items(module.install_items, source, items, context))
 
     return RunSummary(tuple(failures))
+
+
+def _run_pre_install_actions(plan: InstallPlan, context: RuntimeContext) -> None:
+    from system.packages.actions import run_pre_install_actions
+
+    for item in plan.items:
+        run_pre_install_actions(item, context)
 
 
 def _repair_configured_sources(context: RuntimeContext) -> None:

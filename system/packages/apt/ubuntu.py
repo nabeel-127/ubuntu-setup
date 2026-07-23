@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from runtime.catalog import SoftwareItem
 from runtime.runner import RuntimeContext
+from system.browser_validation import PLAYWRIGHT_RUNTIME_RESOLVER, browser_validation_packages
+from system.packages.actions import run_post_install_actions
 
 
 def install_items(items: list[SoftwareItem], context: RuntimeContext) -> None:
@@ -54,6 +56,8 @@ def uninstall_items(items: list[SoftwareItem], context: RuntimeContext) -> None:
 def _packages_for_item(item: SoftwareItem, context: RuntimeContext) -> list[str]:
     if item.data.get("resolver") == "dotnet_lts":
         return [_resolve_dotnet_package(context)]
+    if item.data.get("resolver") == PLAYWRIGHT_RUNTIME_RESOLVER:
+        return browser_validation_packages(context.host)
 
     candidates = item.data.get("package_candidates")
     if isinstance(candidates, list) and candidates:
@@ -120,9 +124,7 @@ def _ensure_foreign_architecture(architecture: str, context: RuntimeContext) -> 
 
 
 def _run_post_install(item: SoftwareItem, context: RuntimeContext) -> None:
-    for action in item.data.get("post_install", []):
-        if action == "pipx_ensurepath":
-            context.command.run_as_user_shell("pipx ensurepath || true")
+    run_post_install_actions(item, context)
 
 
 def _supports_arch(item: SoftwareItem, arch: str) -> bool:

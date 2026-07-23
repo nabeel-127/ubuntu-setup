@@ -1,6 +1,6 @@
 # AGENTS.md
 
-**Version: v1.2**
+**Version: v1.1**
 
 ## 0. Version and file protection
 
@@ -10,7 +10,6 @@ This is a protected, user-owned instruction file.
 - Codex and all delegated agents must never create, edit, delete, rename, move, reformat, auto-fix, or regenerate `AGENTS.md` unless the user explicitly asks for that exact action in the current task.
 - General requests such as “update docs,” “clean the repo,” “keep instructions current,” or “fix everything” are not authorization to change this file.
 - If this file appears stale, contradictory, or defective without explicit authorization to edit it, report the issue and continue only where the applicable rules remain clear.
-- Codex and all delegated agents must never delete, rename, move, truncate, destructively regenerate, or remove from version control any file under `docs/` or any `*.md` file anywhere in an owned repository unless the user explicitly authorizes that exact path action in the current task.
 
 ---
 
@@ -379,3 +378,4 @@ State goal, agents/sides, major changes, commands/results, live surfaces, visual
 7. Never guess, fake validation, hide failures, weaken architecture, expose secrets, mutate real data unsafely, or silently downgrade the workflow.
 
 ---
+

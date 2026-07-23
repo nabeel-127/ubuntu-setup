@@ -15,7 +15,8 @@ ubuntu-setup
       -> runtime.planner
       -> runtime.runner
           -> system.packages.*
-              -> system.command
+          -> system.doctor
+          -> system.command
 ```
 
 `runtime/` decides what should install or uninstall. `system/` knows how to
@@ -49,6 +50,8 @@ runtime/
 system/
   command.py
   ubuntu.py
+  doctor.py
+  browser_validation.py
   privileges.py
   paths.py
   shell_profile.py
@@ -79,7 +82,7 @@ tests/
 | `certificates/` | Bundled public root CA certificates that can be imported before HTTPS downloads. |
 | `config/` | Declarative source, category, logging, and software data. |
 | `runtime/` | Catalog validation, terminal software selection, category/source filtering, install dependency expansion, and plan execution order. |
-| `system/` | Ubuntu/WSL detection, sudo handling, command execution, trusted-certificate import, profile updates, and package source adapters. |
+| `system/` | Ubuntu/WSL detection, sudo handling, command execution, trusted-certificate import, profile updates, diagnostics, browser-runtime facts, and package source adapters. |
 | `docs/` | Durable project notes. |
 | `tests/` | Smoke and validation checks. |
 | `codex.md` | Work log and agent-facing project notes. |
@@ -145,10 +148,14 @@ files that would otherwise make `apt update` fail.
 Base system preparation runs `apt update` and `apt upgrade -y` before checking
 or installing required base apt packages.
 
-`--list` remains non-interactive. `--yes` bypasses the checklist and preserves
-the immediate action path for scripts and other non-interactive runs. Any
-install/uninstall dry-run command without an interactive terminal must pass
-`--yes`. Non-interactive uninstall also requires at least one filter to avoid
+`--list` remains non-interactive. `--doctor` runs non-mutating Docker and
+browser-validation diagnostics without sudo. Real install and uninstall runs
+must be launched with `sudo` from the normal target user; direct root without
+`SUDO_USER` is refused so user-owned installs and Docker group membership target
+the invoking account. `--yes` bypasses the checklist and preserves the immediate
+action path for scripts and other non-interactive runs. Any install/uninstall
+dry-run command without an interactive terminal must pass `--yes`.
+Non-interactive uninstall also requires at least one filter to avoid
 accidentally removing the full catalog.
 
 When WSL is detected for an interactive install, items marked
@@ -165,6 +172,20 @@ where the source supports it, and avoid duplicating repository, profile, or
 managed vendor-download state. Apt-backed adapters remove packages with `apt
 remove`; Snap and Flatpak call their native remove commands; vendor and
 toolchain adapters perform source-specific cleanup.
+
+Apt items may declare allowlisted `pre_install` and `post_install` actions.
+These are Python handlers, not arbitrary YAML shell. Current actions cover
+`pipx_ensurepath` and native Docker Engine setup. The Docker preflight refuses
+likely Docker Desktop WSL integration before apt mutation. The Docker
+post-install action creates or reuses the `docker` group, adds `SUDO_USER`,
+starts systemd services when available, validates the `root:docker` socket and
+target-user Docker API access, warns about root-equivalent Docker group
+membership, and never makes the socket world-writable.
+
+Resolver-backed apt items may compute package lists from host facts. Browser
+Validation Tools uses `system/browser_validation.py` to select verified
+Playwright browser OS dependencies for Ubuntu 22.04 or 24.04 and fails closed
+on other Ubuntu releases until their package map is verified.
 
 Base system preparation remains fail-fast. Normal software item failures are
 recorded where possible, remaining selected items continue, and the CLI exits

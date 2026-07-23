@@ -33,6 +33,12 @@ sources:
           categories: [programming]
           provides: [gcc, g++, make]
 
+        - id: browser-validation-tools
+          title: Browser Validation Tools
+          resolver: playwright_browser_validation
+          categories: [programming, browsers]
+          provides: [playwright-runtime, browser-validation]
+
         - id: obs-studio
           title: OBS Studio
           packages: [obs-studio]
@@ -195,6 +201,10 @@ sources:
               Components: stable
               Architectures: {arch}
               Signed-By: /etc/apt/keyrings/docker.asc
+          pre_install:
+            - docker_preflight_native_engine
+          post_install:
+            - docker_configure_native_engine
           provides: [docker, docker-compose]
 
   nvm:

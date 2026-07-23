@@ -214,10 +214,15 @@ instead.
 
 2. **System Maintenance**: Install runs now perform `sudo apt update` and `sudo apt upgrade -y` before selected software installs. Regular system maintenance between setup runs remains useful.
 
-3. **Docker Post-Installation**: Add your user to the docker group for non-root docker commands:
+3. **Docker Post-Installation**: The current Docker item now performs native
+   Engine post-install setup itself: it creates or reuses the `docker` group,
+   adds the invoking `SUDO_USER`, starts Docker services when systemd is
+   available, validates the socket, and refuses world-writable socket
+   permissions. Because Docker group membership is root-equivalent and existing
+   processes keep stale supplementary groups, restart shells and Codex after the
+   install. On WSL, run this from Windows before reopening Ubuntu:
    ```bash
-   sudo usermod -aG docker $USER
-   newgrp docker
+   wsl --shutdown
    ```
 
 4. **Node.js Alternative Versions**: Use nvm to install additional Node.js versions as needed:

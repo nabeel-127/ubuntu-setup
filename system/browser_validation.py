@@ -1,0 +1,290 @@
+from __future__ import annotations
+
+from system.ubuntu import UbuntuHost
+
+
+PLAYWRIGHT_RUNTIME_RESOLVER = "playwright_browser_validation"
+
+
+PLAYWRIGHT_TOOLS = [
+    "xvfb",
+    "fonts-noto-color-emoji",
+    "fonts-unifont",
+    "libfontconfig1",
+    "libfreetype6",
+    "xfonts-cyrillic",
+    "xfonts-scalable",
+    "fonts-liberation",
+    "fonts-ipafont-gothic",
+    "fonts-wqy-zenhei",
+    "fonts-tlwg-loma-otf",
+    "fonts-freefont-ttf",
+]
+
+
+PLAYWRIGHT_DEPS_BY_UBUNTU = {
+    "22.04": {
+        "chromium": [
+            "libasound2",
+            "libatk-bridge2.0-0",
+            "libatk1.0-0",
+            "libatspi2.0-0",
+            "libcairo2",
+            "libcups2",
+            "libdbus-1-3",
+            "libdrm2",
+            "libgbm1",
+            "libglib2.0-0",
+            "libnspr4",
+            "libnss3",
+            "libpango-1.0-0",
+            "libwayland-client0",
+            "libx11-6",
+            "libxcb1",
+            "libxcomposite1",
+            "libxdamage1",
+            "libxext6",
+            "libxfixes3",
+            "libxkbcommon0",
+            "libxrandr2",
+        ],
+        "firefox": [
+            "ffmpeg",
+            "libasound2",
+            "libatk1.0-0",
+            "libcairo-gobject2",
+            "libcairo2",
+            "libdbus-1-3",
+            "libdbus-glib-1-2",
+            "libfontconfig1",
+            "libfreetype6",
+            "libgdk-pixbuf-2.0-0",
+            "libglib2.0-0",
+            "libgtk-3-0",
+            "libpango-1.0-0",
+            "libpangocairo-1.0-0",
+            "libx11-6",
+            "libx11-xcb1",
+            "libxcb-shm0",
+            "libxcb1",
+            "libxcomposite1",
+            "libxcursor1",
+            "libxdamage1",
+            "libxext6",
+            "libxfixes3",
+            "libxi6",
+            "libxrandr2",
+            "libxrender1",
+            "libxtst6",
+        ],
+        "webkit": [
+            "libsoup-3.0-0",
+            "libenchant-2-2",
+            "gstreamer1.0-libav",
+            "gstreamer1.0-plugins-bad",
+            "gstreamer1.0-plugins-base",
+            "gstreamer1.0-plugins-good",
+            "libicu70",
+            "libatk-bridge2.0-0",
+            "libatk1.0-0",
+            "libcairo2",
+            "libdbus-1-3",
+            "libdrm2",
+            "libegl1",
+            "libepoxy0",
+            "libevdev2",
+            "libffi7",
+            "libfontconfig1",
+            "libfreetype6",
+            "libgbm1",
+            "libgdk-pixbuf-2.0-0",
+            "libgles2",
+            "libglib2.0-0",
+            "libglx0",
+            "libgstreamer-gl1.0-0",
+            "libgstreamer-plugins-base1.0-0",
+            "libgstreamer1.0-0",
+            "libgtk-4-1",
+            "libgudev-1.0-0",
+            "libharfbuzz-icu0",
+            "libharfbuzz0b",
+            "libhyphen0",
+            "libjpeg-turbo8",
+            "liblcms2-2",
+            "libmanette-0.2-0",
+            "libnotify4",
+            "libopengl0",
+            "libopenjp2-7",
+            "libopus0",
+            "libpango-1.0-0",
+            "libpng16-16",
+            "libproxy1v5",
+            "libsecret-1-0",
+            "libwayland-client0",
+            "libwayland-egl1",
+            "libwayland-server0",
+            "libwebpdemux2",
+            "libwoff1",
+            "libx11-6",
+            "libxcomposite1",
+            "libxdamage1",
+            "libxkbcommon0",
+            "libxml2",
+            "libxslt1.1",
+            "libx264-163",
+            "libatomic1",
+            "libevent-2.1-7",
+            "libavif13",
+        ],
+    },
+    "24.04": {
+        "chromium": [
+            "libasound2t64",
+            "libatk-bridge2.0-0t64",
+            "libatk1.0-0t64",
+            "libatspi2.0-0t64",
+            "libcairo2",
+            "libcups2t64",
+            "libdbus-1-3",
+            "libdrm2",
+            "libgbm1",
+            "libglib2.0-0t64",
+            "libnspr4",
+            "libnss3",
+            "libpango-1.0-0",
+            "libx11-6",
+            "libxcb1",
+            "libxcomposite1",
+            "libxdamage1",
+            "libxext6",
+            "libxfixes3",
+            "libxkbcommon0",
+            "libxrandr2",
+        ],
+        "firefox": [
+            "libasound2t64",
+            "libatk1.0-0t64",
+            "libavcodec60",
+            "libcairo-gobject2",
+            "libcairo2",
+            "libdbus-1-3",
+            "libfontconfig1",
+            "libfreetype6",
+            "libgdk-pixbuf-2.0-0",
+            "libglib2.0-0t64",
+            "libgtk-3-0t64",
+            "libpango-1.0-0",
+            "libpangocairo-1.0-0",
+            "libx11-6",
+            "libx11-xcb1",
+            "libxcb-shm0",
+            "libxcb1",
+            "libxcomposite1",
+            "libxcursor1",
+            "libxdamage1",
+            "libxext6",
+            "libxfixes3",
+            "libxi6",
+            "libxrandr2",
+            "libxrender1",
+        ],
+        "webkit": [
+            "gstreamer1.0-libav",
+            "gstreamer1.0-plugins-bad",
+            "gstreamer1.0-plugins-base",
+            "gstreamer1.0-plugins-good",
+            "libicu74",
+            "libatomic1",
+            "libatk-bridge2.0-0t64",
+            "libatk1.0-0t64",
+            "libcairo-gobject2",
+            "libcairo2",
+            "libdbus-1-3",
+            "libdrm2",
+            "libenchant-2-2",
+            "libepoxy0",
+            "libevent-2.1-7t64",
+            "libflite1",
+            "libfontconfig1",
+            "libfreetype6",
+            "libgbm1",
+            "libgdk-pixbuf-2.0-0",
+            "libgles2",
+            "libglib2.0-0t64",
+            "libgstreamer-gl1.0-0",
+            "libgstreamer-plugins-bad1.0-0",
+            "libgstreamer-plugins-base1.0-0",
+            "libgstreamer1.0-0",
+            "libgtk-4-1",
+            "libharfbuzz-icu0",
+            "libharfbuzz0b",
+            "libhyphen0",
+            "libicu74",
+            "libjpeg-turbo8",
+            "liblcms2-2",
+            "libmanette-0.2-0",
+            "libopus0",
+            "libpango-1.0-0",
+            "libpangocairo-1.0-0",
+            "libpng16-16t64",
+            "libsecret-1-0",
+            "libvpx9",
+            "libwayland-client0",
+            "libwayland-egl1",
+            "libwayland-server0",
+            "libwebp7",
+            "libwebpdemux2",
+            "libwoff1",
+            "libx11-6",
+            "libxkbcommon0",
+            "libxml2",
+            "libxslt1.1",
+            "libx264-164",
+            "libavif16",
+        ],
+    },
+}
+
+
+REQUIRED_BROWSER_LIBRARIES = (
+    "libnspr4.so",
+    "libnss3.so",
+    "libnssutil3.so",
+    "libsmime3.so",
+    "libasound.so.2",
+)
+
+
+def browser_validation_packages(host: UbuntuHost) -> list[str]:
+    version = supported_ubuntu_version(host)
+    groups = PLAYWRIGHT_DEPS_BY_UBUNTU[version]
+    return _unique(
+        [
+            *PLAYWRIGHT_TOOLS,
+            *groups["chromium"],
+            *groups["firefox"],
+            *groups["webkit"],
+        ]
+    )
+
+
+def supported_ubuntu_version(host: UbuntuHost) -> str:
+    if host.version_id.startswith("22.04"):
+        return "22.04"
+    if host.version_id.startswith("24.04"):
+        return "24.04"
+    raise RuntimeError(
+        "Browser Validation Tools supports Ubuntu 22.04 and 24.04 only. "
+        f"Detected Ubuntu version: {host.version_id or 'unknown'}"
+    )
+
+
+def _unique(packages: list[str]) -> list[str]:
+    result: list[str] = []
+    seen: set[str] = set()
+    for package in packages:
+        if package in seen:
+            continue
+        result.append(package)
+        seen.add(package)
+    return result

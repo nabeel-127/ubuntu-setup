@@ -32,6 +32,26 @@ assert_output_not_contains() {
     esac
 }
 
+assert_output_contains_any() {
+    local output="$1"
+    local context="$2"
+    shift 2
+
+    local expected
+    for expected in "$@"; do
+        case "$output" in
+            *"$expected"*) return ;;
+        esac
+    done
+
+    printf 'Expected %s to contain one of:\n' "$context" >&2
+    for expected in "$@"; do
+        printf '  - %s\n' "$expected" >&2
+    done
+    printf 'Output:\n%s\n' "$output" >&2
+    exit 1
+}
+
 assert_unknown_id() {
     local id="$1"
     local output
@@ -64,6 +84,7 @@ assert_output_contains "$help_output" "--include-wsl-skipped" "--help output"
 assert_output_contains "$help_output" "--include-wsl-sandboxed" "--help output"
 assert_output_contains "$help_output" "--skip-bundled-ca" "--help output"
 assert_output_contains "$help_output" "--extra-ca-cert" "--help output"
+assert_output_contains "$help_output" "--doctor" "--help output"
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --uninstall --only git >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --source apt.ubuntu >/dev/null
@@ -75,6 +96,7 @@ PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --only codex >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --only discord >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --only proton-mail >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --only docker >/dev/null
+PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --only browser-validation-tools >/dev/null
 PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --list --only android-studio >/dev/null
 
 PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
@@ -125,7 +147,7 @@ importlib.import_module = blocked_import_module
 stderr = io.StringIO()
 try:
     with contextlib.redirect_stderr(stderr):
-        code = bootstrap.main(["--only", "git"])
+        code = bootstrap.main(["--dry-run", "--only", "git"])
 finally:
     importlib.import_module = real_import_module
 
@@ -151,6 +173,14 @@ if output="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --uninstall --yes --dry-ru
 fi
 assert_output_contains "$output" "Non-interactive uninstall requires --only, --category, or --source" "unfiltered uninstall output"
 
+if output="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --only git 2>&1)"; then
+    printf 'Expected real install without sudo launch to fail.\nOutput:\n%s\n' "$output" >&2
+    exit 1
+fi
+assert_output_contains_any "$output" "real install without sudo output" \
+    "Real install/uninstall must be launched with sudo" \
+    "Refusing real install/uninstall as root without SUDO_USER"
+
 git_install_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --only git)"
 assert_output_contains "$git_install_dry_run" "install trusted CA CatoNetworksRootCA.crt" "--dry-run --only git output"
 assert_output_contains "$git_install_dry_run" "sudo apt update" "--dry-run --only git output"
@@ -173,8 +203,18 @@ assert_output_contains "$proton_uninstall_dry_run" "Uninstalling source group: d
 assert_output_contains "$proton_uninstall_dry_run" "apt remove -y proton-mail" "--uninstall --only proton-mail output"
 docker_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --include-wsl-skipped --yes --dry-run --only docker)"
 assert_output_contains "$docker_dry_run" "/etc/apt/sources.list.d/docker.sources" "--dry-run --only docker output"
+assert_output_contains "$docker_dry_run" "check Docker Desktop WSL integration conflict" "--dry-run --only docker output"
 assert_output_contains "$docker_dry_run" "apt remove -y docker.io docker-doc docker-compose docker-compose-v2 podman-docker containerd runc" "--dry-run --only docker output"
 assert_output_contains "$docker_dry_run" "docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin" "--dry-run --only docker output"
+assert_output_contains "$docker_dry_run" "groupadd --force docker" "--dry-run --only docker output"
+assert_output_contains "$docker_dry_run" "usermod -aG docker" "--dry-run --only docker output"
+assert_output_contains "$docker_dry_run" "systemctl enable --now docker.service" "--dry-run --only docker output"
+assert_output_contains "$docker_dry_run" "validate /var/run/docker.sock" "--dry-run --only docker output"
+assert_output_not_contains "$docker_dry_run" "chmod 666" "--dry-run --only docker output"
+browser_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --yes --dry-run --only browser-validation-tools)"
+assert_output_contains "$browser_dry_run" "Installing Browser Validation Tools:" "--dry-run --only browser-validation-tools output"
+assert_output_contains "$browser_dry_run" "libnspr4" "--dry-run --only browser-validation-tools output"
+assert_output_contains "$browser_dry_run" "libnss3" "--dry-run --only browser-validation-tools output"
 snap_dry_run="$(PYTHONDONTWRITEBYTECODE=1 ./ubuntu-setup --include-wsl-sandboxed --yes --dry-run --source snap)"
 assert_output_contains "$snap_dry_run" "sudo apt install -y snapd" "--dry-run --source snap output"
 assert_output_not_contains "$snap_dry_run" "proton-mail" "--dry-run --source snap output"
@@ -299,13 +339,31 @@ from pathlib import Path
 
 from runtime.catalog import load_catalog
 from runtime.planner import build_uninstall_plan, filter_candidates
+from system.browser_validation import browser_validation_packages
+from system.ubuntu import UbuntuHost
 
 catalog = load_catalog(Path("config/software.yaml"))
 
 assert [item.id for item in filter_candidates(catalog, only=["git"])] == ["git"]
 assert [item.id for item in filter_candidates(catalog, sources=["deb"])] == ["microsoft-edge", "discord", "proton-mail"]
 assert "docker" in [item.id for item in filter_candidates(catalog, categories=["programming"])]
+assert "browser-validation-tools" in [item.id for item in filter_candidates(catalog, categories=["programming"])]
 assert [item.id for item in build_uninstall_plan(catalog, [], only=["git"]).items] == ["git"]
+
+jammy = UbuntuHost("ubuntu", "22.04", "jammy", "amd64", "nabeel", Path("/home/nabeel"), False, True)
+noble = UbuntuHost("ubuntu", "24.04", "noble", "amd64", "nabeel", Path("/home/nabeel"), False, True)
+future = UbuntuHost("ubuntu", "26.04", "questing", "amd64", "nabeel", Path("/home/nabeel"), False, True)
+assert "libasound2" in browser_validation_packages(jammy)
+assert "libasound2t64" in browser_validation_packages(noble)
+assert "libnspr4" in browser_validation_packages(noble)
+assert "libnss3" in browser_validation_packages(noble)
+assert "libgtk-4-1" in browser_validation_packages(noble)
+try:
+    browser_validation_packages(future)
+except RuntimeError as exc:
+    assert "supports Ubuntu 22.04 and 24.04 only" in str(exc)
+else:
+    raise AssertionError("expected unsupported Ubuntu release to fail closed")
 PY
 
 PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
@@ -368,6 +426,8 @@ assert "bad failed" in summary.failures[0].error
 PY
 
 PYTHONDONTWRITEBYTECODE=1 python3 - <<'PY'
+import contextlib
+import io
 import tempfile
 from pathlib import Path
 
@@ -376,13 +436,17 @@ from runtime.runner import RuntimeContext
 from system.command import CommandResult
 from system.ubuntu import UbuntuHost
 import system.packages.apt.external as external
+import system.packages.apt.ubuntu as ubuntu
 import system.certificates as certificates
+import system.doctor as doctor
 import system.packages.deb as deb
 import system.packages.flatpak as flatpak
 import system.packages.npm as npm
 import system.packages.rustup as rustup
 import system.packages.snap as snap
 import system.packages.vendor_download as vendor_download
+import system.packages.actions as actions
+from system.doctor import DoctorCheck
 
 
 class FakeCommand:
@@ -480,6 +544,92 @@ finally:
     external._package_installed = original_package_installed
     external._repository_needs_configuration = original_repository_needs_configuration
 assert (["apt", "install", "-y", "installed-pkg", "missing-pkg"], True) in ctx.command.calls
+
+browser_item = SoftwareItem(
+    id="browser-validation-tools",
+    title="Browser Validation Tools",
+    source="apt.ubuntu",
+    data={"resolver": "playwright_browser_validation"},
+)
+assert "libnspr4" in ubuntu._packages_for_item(browser_item, ctx)
+assert "libnss3" in ubuntu._packages_for_item(browser_item, ctx)
+
+docker_item = SoftwareItem(
+    id="docker",
+    title="Docker Engine",
+    source="apt.external",
+    data={
+        "packages": ["docker-ce"],
+        "post_install": ["docker_configure_native_engine"],
+    },
+)
+ctx = context()
+ctx.command.dry_run = True
+original_package_installed = external._package_installed
+original_repository_needs_configuration = external._repository_needs_configuration
+try:
+    external._package_installed = lambda _package, _context: True
+    external._repository_needs_configuration = lambda _item, _context: False
+    external.install_items([docker_item], ctx)
+finally:
+    external._package_installed = original_package_installed
+    external._repository_needs_configuration = original_repository_needs_configuration
+assert (["groupadd", "--force", "docker"], True) in ctx.command.calls
+assert any(call[0][:3] == ["usermod", "-aG", "docker"] for call in ctx.command.calls)
+assert not any(call[0][:2] == ["chmod", "666"] for call in ctx.command.calls)
+
+with tempfile.TemporaryDirectory() as temp_dir:
+    conflict_path = Path(temp_dir) / "docker-desktop"
+    conflict_path.mkdir()
+    conflict_host = UbuntuHost(
+        os_id="ubuntu",
+        version_id="24.04",
+        codename="noble",
+        arch="amd64",
+        real_user="nabeel",
+        real_home=Path("/home/nabeel"),
+        is_wsl=True,
+        has_systemd=True,
+    )
+    conflict_ctx = RuntimeContext(FakeCommand(), conflict_host)
+    conflict_item = SoftwareItem(
+        id="docker",
+        title="Docker Engine",
+        source="apt.external",
+        data={
+            "packages": ["docker-ce"],
+            "pre_install": ["docker_preflight_native_engine"],
+            "post_install": ["docker_configure_native_engine"],
+        },
+    )
+    original_conflict_paths = actions.DOCKER_DESKTOP_WSL_PATHS
+    try:
+        actions.DOCKER_DESKTOP_WSL_PATHS = (conflict_path,)
+        try:
+            external.install_items([conflict_item], conflict_ctx)
+        except RuntimeError as exc:
+            assert "Docker Desktop WSL integration appears to be present" in str(exc)
+        else:
+            raise AssertionError("expected Docker Desktop conflict preflight failure")
+    finally:
+        actions.DOCKER_DESKTOP_WSL_PATHS = original_conflict_paths
+    assert not any(call[0][:3] == ["apt", "install", "-y"] for call in conflict_ctx.command.calls)
+
+ctx = context()
+original_docker_checks = doctor._docker_checks
+original_browser_checks = doctor._browser_checks
+try:
+    doctor._docker_checks = lambda _context: [DoctorCheck("PASS", "docker", "ok")]
+    doctor._browser_checks = lambda _context: [DoctorCheck("FAIL", "browser", "missing", "libnspr4")]
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        doctor_ok = doctor.run_doctor(ctx)
+finally:
+    doctor._docker_checks = original_docker_checks
+    doctor._browser_checks = original_browser_checks
+assert not doctor_ok
+assert "[PASS] docker: ok" in output.getvalue()
+assert "[FAIL] browser: missing (libnspr4)" in output.getvalue()
 
 with tempfile.TemporaryDirectory() as temp_dir:
     temp_path = Path(temp_dir)

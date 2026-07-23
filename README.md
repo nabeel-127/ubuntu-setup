@@ -34,7 +34,7 @@ List everything that would be installed:
 Install with the interactive checklist:
 
 ```bash
-./ubuntu-setup
+sudo ./ubuntu-setup
 ```
 
 After the checklist or filtered selection is accepted, install runs perform
@@ -51,13 +51,18 @@ Preview commands without changing the system:
 Run without the checklist for automation:
 
 ```bash
-./ubuntu-setup --yes
+sudo ./ubuntu-setup --yes
 ```
+
+Real install and uninstall runs must be launched with `sudo` from the normal
+target user. `ubuntu-setup` refuses direct root runs without `SUDO_USER` so
+user-owned tools and Docker group membership are applied to the invoking user
+instead of to root. `--list`, `--dry-run`, and `--doctor` do not require sudo.
 
 Install behind a company TLS-inspection network:
 
 ```bash
-./ubuntu-setup --yes
+sudo ./ubuntu-setup --yes
 ```
 
 Install runs trust the bundled Cato Networks root CA before HTTPS downloads.
@@ -70,20 +75,20 @@ company CA, or `--skip-bundled-ca` to skip the bundled/host Cato import.
 Include WSL default-unchecked software in a non-interactive WSL run:
 
 ```bash
-./ubuntu-setup --include-wsl-skipped --yes
+sudo ./ubuntu-setup --include-wsl-skipped --yes
 ```
 
 Attempt only Snap and Flatpak installs on WSL through the legacy sandboxed
 override:
 
 ```bash
-./ubuntu-setup --include-wsl-sandboxed
+sudo ./ubuntu-setup --include-wsl-sandboxed
 ```
 
 Uninstall with the interactive checklist:
 
 ```bash
-./ubuntu-setup --uninstall
+sudo ./ubuntu-setup --uninstall
 ```
 
 Uninstall starts with every item unchecked. Select the software to remove, then
@@ -102,31 +107,31 @@ For safety, non-interactive uninstall with `--yes` requires at least one filter:
 Install by category:
 
 ```bash
-./ubuntu-setup --category programming
-./ubuntu-setup --category camera
+sudo ./ubuntu-setup --category programming
+sudo ./ubuntu-setup --category camera
 ```
 
 Install by source:
 
 ```bash
-./ubuntu-setup --source apt.ubuntu
-./ubuntu-setup --source apt.external
+sudo ./ubuntu-setup --source apt.ubuntu
+sudo ./ubuntu-setup --source apt.external
 ```
 
 Install specific software IDs:
 
 ```bash
-./ubuntu-setup --only git --only nodejs --only codex
+sudo ./ubuntu-setup --only git --only nodejs --only codex
 ```
 
 Comma-separated filters also work:
 
 ```bash
-./ubuntu-setup --only git,nodejs,codex
+sudo ./ubuntu-setup --only git,nodejs,codex
 ```
 
 Install filters first narrow the checklist. For example,
-`./ubuntu-setup --category programming` shows only matching programming tools,
+`sudo ./ubuntu-setup --category programming` shows only matching programming tools,
 all checked by default. Use `--yes` with filters to run immediately without the
 checklist. Items are grouped under their first configured category; any
 additional categories appear on the same row.
@@ -175,6 +180,40 @@ start unchecked and are skipped by default in `--yes` runs:
 
 Use `--include-wsl-skipped` to include these by default in a non-interactive WSL
 run, or check them manually in the interactive checklist.
+
+## Runtime Diagnostics
+
+Run non-mutating Docker and browser validation diagnostics:
+
+```bash
+./ubuntu-setup --doctor
+```
+
+Doctor reports PASS/WARN/FAIL lines for Docker CLI/context/services, the Docker
+Unix socket, current and Codex process group membership, Playwright browser
+runtime packages, linker-visible browser libraries, Playwright cache ownership,
+unresolved browser executable libraries, temporary `LD_LIBRARY_PATH` workarounds,
+and WSLg display signals.
+
+## Docker and Browser Validation
+
+The `docker` catalog item installs native Docker Engine from Docker's official
+apt repository. On WSL it first refuses likely Docker Desktop integration paths
+so it does not install a competing native Engine. After package installation it
+creates the `docker` group if needed, adds the invoking `SUDO_USER`, enables and
+starts `containerd` and `docker` with systemd, validates the `root:docker`
+socket, and checks Docker API access as the target user. It never runs
+`chmod 666 /var/run/docker.sock`.
+
+Docker group membership is root-equivalent Docker access. Existing shells and
+Codex processes do not gain new supplementary groups automatically; on WSL, run
+`wsl --shutdown` from Windows and restart Ubuntu/Codex after Docker setup.
+
+The `browser-validation-tools` catalog item installs Ubuntu OS packages needed
+by Playwright browser validation on Ubuntu 22.04 and 24.04, including Chromium,
+Firefox, WebKit, fonts, and `xvfb` runtime dependencies. Projects still own
+their pinned Playwright package and browser downloads, such as
+`npx playwright install`.
 
 ## Structure
 
